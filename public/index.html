@@ -1,0 +1,40 @@
+<!-- ระบุว่าเอกสารนี้ใช้มาตรฐาน HTML5 -->
+<!DOCTYPE html>
+<!-- เริ่มเอกสาร HTML และกำหนดภาษาหลักเป็นภาษาไทย -->
+<html lang="th">
+
+<!-- เริ่มส่วนตั้งค่าข้อมูลหน้าเว็บ -->
+<head>
+    <!-- กำหนดชุดอักขระ UTF-8 เพื่อให้ภาษาไทยแสดงผลถูกต้อง -->
+    <meta charset="UTF-8">
+    <!-- ปรับขนาดหน้าเว็บให้เหมาะกับความกว้างหน้าจออุปกรณ์ -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- กำหนดชื่อหน้าเว็บบนแท็บเบราว์เซอร์ -->
+    <title>Smart Home</title>
+
+    <!-- โหลดไฟล์ CSS สำหรับจัดรูปแบบหน้าเว็บ -->
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<!-- เริ่มส่วนเนื้อหาที่แสดงบนหน้าเว็บ -->
+<body>
+
+    <!-- แสดงหัวข้อหลักของแดชบอร์ด -->
+    <h1>Smart Home Dashboard</h1>
+
+    <!-- แสดงหัวข้อส่วนควบคุม Relay -->
+    <h3>Relay Control</h3>
+
+    <!-- เตรียมพื้นที่ให้ JavaScript เพิ่มปุ่มควบคุม Relay -->
+    <div class="relay-container" id="relay-container"></div>
+
+    <!-- แสดงสถานะการเชื่อมต่อและการอ่านข้อมูล -->
+    <h3 id="status">Loading...</h3>
+
+    <!-- โหลดสคริปต์หน้าเว็บหลังจากแปล HTML เสร็จ -->
+    <script src="relayDashboard.js" defer></script>
+
+</body>
+
+</html>
