@@ -5,7 +5,7 @@ from gpiod.line import Direction, Value
 
 CHIP = os.environ.get("GPIO_CHIP", "/dev/gpiochip0")
 PINS = [int(p) for p in os.environ.get("GPIO_PINS", "2,3,4,17,27").split(",")]
-ACTIVE_HIGH = os.environ.get("GPIO_ACTIVE_HIGH", "1") == "1"
+ACTIVE_HIGH = os.environ.get("GPIO_ACTIVE_HIGH", "0") == "0"
 
 settings = gpiod.LineSettings(
     direction=Direction.OUTPUT,
