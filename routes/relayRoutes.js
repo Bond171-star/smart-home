@@ -5,6 +5,7 @@ const router = express.Router();
 
 // โหลดโมเดลที่ใช้บันทึกและอ่านประวัติการเปลี่ยนสถานะ Relay
 const RelayLog = require("../models/relayLog");
+const gpio = require("../hardware/gpio");
 
 // เก็บสถานะ Relay ทั้งห้าตัวในหน่วยความจำ โดยเริ่มต้นเป็นปิดทั้งหมด
 let Relay = [false, false, false, false, false];
@@ -83,6 +84,8 @@ async function CheckRelayChange() {
 
 // เริ่มตรวจซ้ำหลังจากโหลดสถานะเริ่มต้นจากฐานข้อมูลแล้ว
 function StartRelayMonitor() {
+    gpio.start();
+    gpio.write(Relay);
     // เรียกตรวจความเปลี่ยนแปลงซ้ำทุก 500 มิลลิวินาทีโดยไม่บล็อก event loop
     setInterval(() => {
         // เรียกฟังก์ชันตรวจแบบ async และดักข้อผิดพลาดจากฐานข้อมูล
@@ -224,9 +227,9 @@ router.post("/", async (req, res) => {
                 );
 
         }
-
+        gpio.write(Relay);
         // ส่งผลคำสั่งและสถานะปัจจุบันกลับเป็น JSON
-        res.json({
+        res.json({           
             // แจ้งให้ไคลเอนต์ทราบว่าการบันทึกจะเกิดในรอบ monitor
             changed: false,
             // แนบข้อความสถานะ Relay ล่าสุดไปกับผลลัพธ์
