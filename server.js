@@ -9,9 +9,41 @@ const app = express();
 const dbConnection = require("./database/mongoConnection");
 // โหลด route และฟังก์ชันจัดการสถานะ Relay
 const relay = require("./routes/relayRoutes");
+// โหลดระบบล็อกอิน
+const auth = require("./auth");
 
-// เปิดให้เซิร์ฟเวอร์อ่านข้อมูล JSON จากคำขอได้
-app.use(express.json());
+// ถ้าตั้งค่า auth ใน .env ไม่ครบ ให้หยุดทันที ไม่เปิดเว็บแบบไม่มีรหัส
+try {
+    auth.assertConfig();
+} catch (err) {
+    console.error("Auth config error:", err.message);
+    process.exit(1);
+}
+
+// ปิดการแสดง X-Powered-By: Express
+app.disable("x-powered-by");
+// เชื่อใจ proxy ที่มาจากเครื่องตัวเอง (Tailscale) เพื่อให้ req.ip และ req.secure ถูกต้อง
+app.set("trust proxy", "loopback");
+
+// ตั้ง header ความปลอดภัยพื้นฐาน
+app.use((req, res, next) => {
+    res.set({
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+    });
+    next();
+});
+
+// เปิดให้เซิร์ฟเวอร์อ่านข้อมูล JSON จากคำขอได้ จำกัดขนาดไว้เล็ก ๆ
+app.use(express.json({ limit: "1kb" }));
+
+// เส้นทางล็อกอิน/ล็อกเอาต์ต้องอยู่ก่อน requireAuth
+app.post("/login", auth.login);
+app.post("/logout", auth.logout);
+
+// ทุกอย่างหลังบรรทัดนี้ต้องล็อกอินก่อน
+app.use(auth.requireAuth);
 
 // กำหนด public เป็นโฟลเดอร์สำหรับส่งไฟล์หน้าเว็บให้เบราว์เซอร์
 app.use(express.static(path.join(__dirname, "public")));
@@ -32,7 +64,7 @@ dbConnection
         relay.StartRelayMonitor();
         // เปิดเว็บเซิร์ฟเวอร์ที่พอร์ตที่กำหนด
         app.listen(PORT, () => {
-            // แสดง URL ของเซิร์ฟเวอร์ในหน้าต่างคำสั่ง
+            // แสดง URL ของเซิร์ฟเวอร์ในหน้าต่างคำขอ
             console.log(`Server Start : http://localhost:${PORT}`);
         });
     })
