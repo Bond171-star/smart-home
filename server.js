@@ -6,7 +6,8 @@ const path = require("path");
 const app = express();
 
 // เริ่มเชื่อมต่อ MongoDB และเก็บ Promise สำหรับรอการเชื่อมต่อ
-const dbConnection = require("./database/mongoConnection");
+require("./database/mongoConnection");
+
 // โหลด route และฟังก์ชันจัดการสถานะ Relay
 const relay = require("./routes/relayRoutes");
 // โหลดระบบล็อกอิน

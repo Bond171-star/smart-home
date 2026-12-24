@@ -1,21 +1,19 @@
-// โหลด Mongoose สำหรับเชื่อมต่อและจัดการข้อมูล MongoDB
 const mongoose = require("mongoose");
 
-// เชื่อมต่อฐานข้อมูลตาม URI ที่กำหนด หรือใช้ฐาน smarthome ในเครื่อง
-const connection = mongoose.connect(
-    process.env.MONGODB_URI
-);
+let resolveReady;
+const ready = new Promise((r) => (resolveReady = r));
 
-// ฟังเหตุการณ์ที่แจ้งว่าเชื่อมต่อ MongoDB สำเร็จ
-mongoose.connection.on(
-    "connected",
-    // แสดงข้อความยืนยันการเชื่อมต่อฐานข้อมูล
-    () => {
-        console.log(
-            "MongoDB Connected"
-        );
+mongoose.connection.on("connected", () => { console.log("MongoDB Connected"); resolveReady(); });
+mongoose.connection.on("disconnected", () => console.warn("MongoDB disconnected"));
+
+async function connect() {
+    try {
+        await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
+    } catch (err) {
+        console.error("MongoDB connect failed, retry in 5s:", err.message);
+        setTimeout(connect, 5000);
     }
-);
+}
+connect();
 
-// ส่ง Promise การเชื่อมต่อกลับไปให้ server.js รอผลก่อนเปิดเซิร์ฟเวอร์
-module.exports = connection;
+module.exports = { ready };

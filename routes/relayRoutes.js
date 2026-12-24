@@ -7,6 +7,10 @@ const router = express.Router();
 const RelayLog = require("../models/relayLog");
 const gpio = require("../hardware/gpio");
 
+const mongoose = require("mongoose");
+const store = require("../hardware/stateStore");
+const { ready } = require("../database/mongoConnection");
+
 // เก็บสถานะ Relay ทั้งห้าตัวในหน่วยความจำ โดยเริ่มต้นเป็นปิดทั้งหมด
 let Relay = [false, false, false, false, false];
 // เก็บสถานะที่บันทึกลงฐานข้อมูลครั้งล่าสุดเพื่อใช้ตรวจหาความเปลี่ยนแปลง
