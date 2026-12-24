@@ -47,6 +47,7 @@ function RenderRelay(id, state) {
 async function ReadRelay() {
     // ขอข้อมูลสถานะจาก endpoint /read และไม่ใช้ cache ของเบราว์เซอร์
     const response = await fetch("/read", { cache: "no-store" });
+        if (response.status === 401) { location.href = "/login.html"; return; }
     // แจ้งข้อผิดพลาดหากเซิร์ฟเวอร์ตอบกลับด้วยสถานะ HTTP ที่ไม่สำเร็จ
     if (!response.ok) throw new Error(`GET /read: HTTP ${response.status}`);
 
