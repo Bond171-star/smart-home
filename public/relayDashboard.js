@@ -74,6 +74,7 @@ async function ControlRelay(id, button) {
         const params = new URLSearchParams({ Mode: "0", Zone: String(id), Value: button.dataset.state === "true" ? "0" : "1" });
         // ส่งคำสั่งเปลี่ยนสถานะไปยัง endpoint หลักด้วย POST
         const response = await fetch(`/?${params}`, { method: "POST" });
+        if (response.status === 401) { location.href = "/login.html"; return; }
         // แจ้งข้อผิดพลาดหากเซิร์ฟเวอร์ไม่รับคำสั่งสำเร็จ
         if (!response.ok) throw new Error(`POST /: HTTP ${response.status}`);
         // อ่านสถานะล่าสุดหลังส่งคำสั่งเพื่อปรับหน้าเว็บให้ตรงกับเซิร์ฟเวอร์
@@ -113,3 +114,15 @@ async function PollRelay() {
 
 // เริ่มอ่านสถานะ Relay ทันทีเมื่อโหลดสคริปต์หน้าเว็บ
 PollRelay();
+
+
+
+// ปุ่มออกจากระบบ
+const logoutButton = document.createElement("button");
+logoutButton.textContent = "Logout";
+logoutButton.style.cssText = "position:fixed;top:10px;right:10px;padding:8px 14px;cursor:pointer;";
+logoutButton.addEventListener("click", async () => {
+    await fetch("/logout", { method: "POST" });
+    location.href = "/login.html";
+});
+document.body.append(logoutButton);
