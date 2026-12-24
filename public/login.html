@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Smart Home - Login</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .login-box { max-width: 320px; margin: 15vh auto; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+        .login-box input, .login-box button { padding: 12px; font-size: 16px; border-radius: 8px; border: 1px solid #888; }
+        .login-box button { cursor: pointer; }
+        #msg { color: #d33; min-height: 1.2em; }
+    </style>
+</head>
+<body>
+    <form class="login-box" id="form">
+        <h2>Smart Home</h2>
+        <input id="u" name="username" placeholder="ชื่อผู้ใช้" autocomplete="username" required>
+        <input id="p" name="password" type="password" placeholder="รหัสผ่าน" autocomplete="current-password" required>
+        <button type="submit">เข้าสู่ระบบ</button>
+        <div id="msg"></div>
+    </form>
+    <script>
+        document.getElementById("form").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const msg = document.getElementById("msg");
+            msg.textContent = "";
+            try {
+                const res = await fetch("/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        username: document.getElementById("u").value,
+                        password: document.getElementById("p").value,
+                    }),
+                });
+                if (res.ok) { location.href = "/"; return; }
+                const data = await res.json().catch(() => ({}));
+                msg.textContent = data.error || "เข้าสู่ระบบไม่สำเร็จ";
+            } catch {
+                msg.textContent = "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้";
+            }
+        });
+    </script>
+</body>
+</html>
