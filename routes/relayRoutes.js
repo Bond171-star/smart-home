@@ -13,38 +13,65 @@ const { ready } = require("../database/mongoConnection");
 
 // เก็บสถานะ Relay ทั้งห้าตัวในหน่วยความจำ โดยเริ่มต้นเป็นปิดทั้งหมด
 let Relay = [false, false, false, false, false];
-// เก็บสถานะที่บันทึกลงฐานข้อมูลครั้งล่าสุดเพื่อใช้ตรวจหาความเปลี่ยนแปลง
-let Relay_M = [...Relay];
 
-// โหลดสถานะล่าสุดของแต่ละโซนจาก log ตอนเริ่มเซิร์ฟเวอร์ (เรียกครั้งเดียว)
+
+let lastSeen = [...Relay];
+let pending = store.loadPending();
+let flushing = false;
+
 async function InitializeRelayState() {
-    // อ่านรายการ log เรียงจากเวลาใหม่ไปเก่า พร้อมใช้รหัสเอกสารตัดสินเมื่อเวลาเท่ากัน
-    const logs = await RelayLog
-        .find()
-        .sort({ createDate: -1, _id: -1 })
-        .select({ zone: 1, status: 1 });
-
-    // สร้างชุดเก็บโซนที่ได้อ่านสถานะล่าสุดไปแล้ว
-    const initializedZones = new Set();
-
-    // วนอ่าน log ตามลำดับใหม่ไปเก่าเพื่อเลือกสถานะล่าสุดของแต่ละโซน
-    for (const log of logs) {
-        // แปลงหมายเลขโซนเป็น index ของ array ซึ่งเริ่มนับจากศูนย์
-        const index = log.zone - 1;
-        // ข้ามข้อมูลโซนที่อยู่นอกช่วงหรือโซนที่เลือกสถานะล่าสุดไปแล้ว
-        if (index < 0 || index >= Relay.length || initializedZones.has(index)) {
-            continue;
-        }
-
-        // ตั้งสถานะในหน่วยความจำตามค่าล่าสุดที่อ่านจากฐานข้อมูล
-        Relay[index] = log.status === 1;
-        // ทำเครื่องหมายว่าได้ตั้งค่าสถานะล่าสุดให้โซนนี้แล้ว
-        initializedZones.add(index);
+    const saved = store.loadState();
+    if (Array.isArray(saved) && saved.length === Relay.length) {
+        saved.forEach((v, i) => (Relay[i] = v === true));
+        lastSeen = [...Relay];
+        return;
     }
-
-    // ตั้งค่าที่ใช้เทียบให้ตรงกับสถานะเริ่มต้นที่เพิ่งโหลดมา
-    Relay_M = [...Relay];
+    const ok = await Promise.race([ready.then(() => true), new Promise((r) => setTimeout(() => r(false), 10000))]);
+    if (!ok) return;
+    const logs = await RelayLog.find().sort({ createDate: -1, _id: -1 }).select({ zone: 1, status: 1 });
+    const done = new Set();
+    for (const log of logs) {
+        const i = log.zone - 1;
+        if (i < 0 || i >= Relay.length || done.has(i)) continue;
+        Relay[i] = log.status === 1;
+        done.add(i);
+    }
+    lastSeen = [...Relay];
+    store.saveState(Relay);
 }
+
+function CollectChanges() {
+    let changed = false;
+    for (let i = 0; i < Relay.length; i++) {
+        if (Relay[i] !== lastSeen[i]) {
+            pending.push({ zone: i + 1, status: Relay[i] ? 1 : 0, createDate: new Date() });
+            lastSeen[i] = Relay[i];
+            changed = true;
+        }
+    }
+    if (changed) { store.saveState(Relay); store.savePending(pending); }
+}
+
+async function FlushPending() {
+    if (flushing || pending.length === 0 || mongoose.connection.readyState !== 1) return;
+    flushing = true;
+    const batch = pending.slice();
+    try {
+        await RelayLog.insertMany(batch);
+        pending = pending.slice(batch.length);
+        store.savePending(pending);
+    } catch (err) {
+        console.error("Failed to save relay changes:", err.message);
+    } finally { flushing = false; }
+}
+
+function StartRelayMonitor() {
+    gpio.start();
+    gpio.write(Relay);
+    setInterval(() => { CollectChanges(); FlushPending(); }, 500);
+}
+
+
 
 // สร้างข้อความสถานะ
 function GetRelayStatus() {
@@ -58,48 +85,8 @@ function GetRelayStatus() {
 
 }
 
-// ตรวจ Relay เป็นรอบ ๆ และบันทึกเฉพาะโซนที่เปลี่ยน
-async function CheckRelayChange() {
-    // เตรียมรายการสถานะของโซนที่พบว่ามีการเปลี่ยนแปลง
-    const changedZones = [];
 
-    // ตรวจเปรียบเทียบสถานะปัจจุบันกับค่าที่บันทึกครั้งล่าสุดทีละโซน
-    for (let index = 0; index < Relay.length; index++) {
-        // เพิ่มโซนลงรายการเมื่อสถานะปัจจุบันไม่ตรงกับค่าที่จำไว้
-        if (Relay[index] !== Relay_M[index]) {
-            // เก็บหมายเลขโซนและแปลงสถานะเป็น 1 หรือ 0 สำหรับฐานข้อมูล
-            changedZones.push({
-                zone: index + 1,
-                status: Relay[index] ? 1 : 0
-            });
-        }
-    }
 
-    // จบการตรวจโดยไม่เขียนฐานข้อมูลเมื่อไม่มีโซนเปลี่ยน
-    if (changedZones.length === 0) return false;
-
-    // บันทึกสถานะใหม่ของทุกโซนที่เปลี่ยนลง collection relaylogs
-    await RelayLog.insertMany(changedZones);
-    // อัปเดตค่าที่ใช้เทียบหลังจากบันทึกฐานข้อมูลสำเร็จ
-    Relay_M = [...Relay];
-    // แจ้งว่ารอบตรวจนี้พบและบันทึกความเปลี่ยนแปลงแล้ว
-    return true;
-}
-
-// เริ่มตรวจซ้ำหลังจากโหลดสถานะเริ่มต้นจากฐานข้อมูลแล้ว
-function StartRelayMonitor() {
-    gpio.start();
-    gpio.write(Relay);
-    // เรียกตรวจความเปลี่ยนแปลงซ้ำทุก 500 มิลลิวินาทีโดยไม่บล็อก event loop
-    setInterval(() => {
-        // เรียกฟังก์ชันตรวจแบบ async และดักข้อผิดพลาดจากฐานข้อมูล
-        CheckRelayChange().catch((err) => {
-            // แสดงสาเหตุเมื่อบันทึกสถานะ Relay ลงฐานข้อมูลไม่สำเร็จ
-            console.error("Failed to save relay changes:", err.message);
-        });
-    // กำหนดช่วงเวลาระหว่างการตรวจแต่ละรอบ
-    }, 500);
-}
 
 // GET :3000/read
 router.get("/read", (req, res) => {
